@@ -4,14 +4,16 @@ using System.Buffers;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Threading;
 
 namespace ObservableCollections
 {
     public partial class ObservableStack<T> : IReadOnlyCollection<T>, IObservableCollection<T>
     {
         readonly Stack<T> stack;
-        public object SyncRoot { get; } = new object();
+        public Lock SyncRoot { get; } = new();
 
         public ObservableStack()
         {
@@ -198,12 +200,9 @@ namespace ObservableCollections
 
         public IEnumerator<T> GetEnumerator()
         {
-            lock (SyncRoot)
+            lock(SyncRoot)
             {
-                foreach (var item in stack)
-                {
-                    yield return item;
-                }
+                return stack.ToList().GetEnumerator();
             }
         }
 

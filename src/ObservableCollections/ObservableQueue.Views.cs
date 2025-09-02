@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using System.Threading;
 
 namespace ObservableCollections
 {
@@ -28,7 +29,7 @@ namespace ObservableCollections
             public event Action<RejectedViewChangedAction, int, int>? RejectedViewChanged;
             public event Action<NotifyCollectionChangedAction>? CollectionStateChanged;
 
-            public object SyncRoot { get; }
+            public Lock SyncRoot { get; }
 
             public ISynchronizedViewFilter<T, TView> Filter
             {
@@ -40,7 +41,7 @@ namespace ObservableCollections
                 this.source = source;
                 this.selector = selector;
                 this.filter = SynchronizedViewFilter<T, TView>.Null;
-                this.SyncRoot = new object();
+                this.SyncRoot = new();
                 lock (source.SyncRoot)
                 {
                     this.queue = new Queue<(T, TView)>(source.queue.Select(x => (x, selector(x))));
@@ -123,13 +124,7 @@ namespace ObservableCollections
             {
                 lock (SyncRoot)
                 {
-                    foreach (var item in queue)
-                    {
-                        if (filter.IsMatch(item))
-                        {
-                            yield return item.Item2;
-                        }
-                    }
+                    return queue.Where(filter.IsMatch).Select(x => x.Item2).ToList().GetEnumerator();
                 }
             }
 
@@ -141,13 +136,7 @@ namespace ObservableCollections
                 {
                     lock (SyncRoot)
                     {
-                        foreach (var item in queue)
-                        {
-                            if (filter.IsMatch(item))
-                            {
-                                yield return item;
-                            }
-                        }
+                        return [.. queue];
                     }
                 }
             }
@@ -158,10 +147,7 @@ namespace ObservableCollections
                 {
                     lock (SyncRoot)
                     {
-                        foreach (var item in queue)
-                        {
-                            yield return item;
-                        }
+                        return [.. queue];
                     }
                 }
             }

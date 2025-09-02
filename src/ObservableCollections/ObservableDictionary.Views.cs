@@ -4,6 +4,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.Linq;
+using System.Threading;
 
 namespace ObservableCollections
 {
@@ -28,7 +29,7 @@ namespace ObservableCollections
                 this.source = source;
                 this.selector = selector;
                 this.filter = SynchronizedViewFilter<KeyValuePair<TKey, TValue>, TView>.Null;
-                this.SyncRoot = new object();
+                this.SyncRoot = new();
                 lock (source.SyncRoot)
                 {
                     this.dict = source.dictionary.ToDictionary(x => x.Key, x => (x.Value, selector(x)));
@@ -37,7 +38,7 @@ namespace ObservableCollections
                 }
             }
 
-            public object SyncRoot { get; }
+            public Lock SyncRoot { get; }
             public event NotifyViewChangedEventHandler<KeyValuePair<TKey, TValue>, TView>? ViewChanged;
             public event Action<RejectedViewChangedAction, int, int>? RejectedViewChanged;
             public event Action<NotifyCollectionChangedAction>? CollectionStateChanged;
@@ -126,16 +127,10 @@ namespace ObservableCollections
 
             public IEnumerator<TView> GetEnumerator()
             {
-                lock (SyncRoot)
+                lock(SyncRoot)
                 {
-                    foreach (var item in dict)
-                    {
-                        var v = (new KeyValuePair<TKey, TValue>(item.Key, item.Value.Item1), item.Value.Item2);
-                        if (filter.IsMatch(v))
-                        {
-                            yield return v.Item2;
-                        }
-                    }
+                    return dict.Where(item => filter.IsMatch(KeyValuePair.Create(item.Key, item.Value.Item1), item.Value.Item2))
+                        .Select(x => x.Value.Item2).ToList().GetEnumerator();
                 }
             }
 
@@ -145,17 +140,13 @@ namespace ObservableCollections
             {
                 get
                 {
-                    lock (SyncRoot)
+                    lock(SyncRoot)
                     {
-                        foreach (var item in dict)
-                        {
-                            var v = (new KeyValuePair<TKey, TValue>(item.Key, item.Value.Item1), item.Value.Item2);
-                            if (filter.IsMatch(v))
-                            {
-                                yield return v;
-                            }
-                        }
+                        return dict.Select(item => (new KeyValuePair<TKey, TValue>(item.Key, item.Value.Item1), item.Value.Item2))
+                            .Where(v => filter.IsMatch(v))
+                            .ToList();
                     }
+
                 }
             }
 
@@ -163,13 +154,10 @@ namespace ObservableCollections
             {
                 get
                 {
-                    lock (SyncRoot)
+                    lock(SyncRoot)
                     {
-                        foreach (var item in dict)
-                        {
-                            var v = (new KeyValuePair<TKey, TValue>(item.Key, item.Value.Item1), item.Value.Item2);
-                            yield return v;
-                        }
+                        return dict.Select(item => (new KeyValuePair<TKey, TValue>(item.Key, item.Value.Item1), item.Value.Item2))
+                            .ToList();
                     }
                 }
             }

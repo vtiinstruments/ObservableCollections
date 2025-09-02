@@ -2,6 +2,8 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
 
 namespace ObservableCollections
 {
@@ -34,7 +36,7 @@ namespace ObservableCollections
 
         public bool IsReadOnly => false;
 
-        public object SyncRoot { get; } = new object();
+        public Lock SyncRoot { get; } = new();
 
         public T this[int index]
         {
@@ -306,12 +308,9 @@ namespace ObservableCollections
 
         public IEnumerator<T> GetEnumerator()
         {
-            lock (SyncRoot)
+            lock(SyncRoot)
             {
-                foreach (var item in buffer)
-                {
-                    yield return item;
-                }
+                return buffer.ToList().GetEnumerator();
             }
         }
 

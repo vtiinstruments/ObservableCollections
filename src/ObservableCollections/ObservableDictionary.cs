@@ -4,6 +4,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Threading;
 
 namespace ObservableCollections
 {
@@ -11,7 +12,7 @@ namespace ObservableCollections
         where TKey : notnull
     {
         readonly Dictionary<TKey, TValue> dictionary;
-        public object SyncRoot { get; } = new object();
+        public Lock SyncRoot { get; } = new();
 
         public ObservableDictionary()
         {
@@ -226,12 +227,9 @@ namespace ObservableCollections
 
         public IEnumerator<KeyValuePair<TKey, TValue>> GetEnumerator()
         {
-            lock (SyncRoot)
+            lock(SyncRoot)
             {
-                foreach (var item in dictionary)
-                {
-                    yield return item;
-                }
+                return dictionary.ToList().GetEnumerator();
             }
         }
 

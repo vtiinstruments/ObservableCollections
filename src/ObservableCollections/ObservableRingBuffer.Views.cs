@@ -4,6 +4,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace ObservableCollections
@@ -34,14 +35,14 @@ namespace ObservableCollections
             public event Action<RejectedViewChangedAction, int, int>? RejectedViewChanged;
             public event Action<NotifyCollectionChangedAction>? CollectionStateChanged;
 
-            public object SyncRoot { get; }
+            public Lock SyncRoot { get; }
 
             public View(IObservableCollection<T> source, Func<T, TView> selector)
             {
                 this.source = source;
                 this.selector = selector;
                 this.filter = SynchronizedViewFilter<T, TView>.Null;
-                this.SyncRoot = new object();
+                this.SyncRoot = new();
                 lock (source.SyncRoot)
                 {
                     this.ringBuffer = new RingBuffer<(T, TView)>(source.Select(x => (x, selector(x))));
@@ -129,15 +130,9 @@ namespace ObservableCollections
 
             public IEnumerator<TView> GetEnumerator()
             {
-                lock (SyncRoot)
+                lock(SyncRoot)
                 {
-                    foreach (var item in ringBuffer)
-                    {
-                        if (filter.IsMatch(item))
-                        {
-                            yield return item.Item2;
-                        }
-                    }
+                    return ringBuffer.Where(filter.IsMatch).Select(x => x.Item2).ToList().GetEnumerator();
                 }
             }
 
@@ -149,13 +144,7 @@ namespace ObservableCollections
                 {
                     lock (SyncRoot)
                     {
-                        foreach (var item in ringBuffer)
-                        {
-                            if (filter.IsMatch(item))
-                            {
-                                yield return item;
-                            }
-                        }
+                        return ringBuffer.Where(filter.IsMatch).ToList();
                     }
                 }
             }
@@ -166,10 +155,7 @@ namespace ObservableCollections
                 {
                     lock (SyncRoot)
                     {
-                        foreach (var item in ringBuffer)
-                        {
-                            yield return item;
-                        }
+                        return [.. ringBuffer];
                     }
                 }
             }

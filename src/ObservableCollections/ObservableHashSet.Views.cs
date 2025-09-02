@@ -5,6 +5,7 @@ using System.Collections.Specialized;
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using System.Threading;
 
 namespace ObservableCollections
 {
@@ -33,14 +34,14 @@ namespace ObservableCollections
             public event Action<RejectedViewChangedAction, int, int>? RejectedViewChanged;
             public event Action<NotifyCollectionChangedAction>? CollectionStateChanged;
 
-            public object SyncRoot { get; }
+            public Lock SyncRoot { get; }
 
             public View(ObservableHashSet<T> source, Func<T, TView> selector)
             {
                 this.source = source;
                 this.selector = selector;
                 this.filter = SynchronizedViewFilter<T, TView>.Null;
-                this.SyncRoot = new object();
+                this.SyncRoot = new();
                 lock (source.SyncRoot)
                 {
                     this.dict = source.set.ToDictionary(x => x, x => (x, selector(x)));
@@ -123,13 +124,7 @@ namespace ObservableCollections
             {
                 lock (SyncRoot)
                 {
-                    foreach (var item in dict)
-                    {
-                        if (filter.IsMatch(item.Value))
-                        {
-                            yield return item.Value.Item2;
-                        }
-                    }
+                    return dict.Where(x => filter.IsMatch(x.Value)).Select(x => x.Value.Item2).ToList().GetEnumerator();
                 }
             }
 
@@ -141,13 +136,7 @@ namespace ObservableCollections
                 {
                     lock (SyncRoot)
                     {
-                        foreach (var item in dict)
-                        {
-                            if (filter.IsMatch(item.Value))
-                            {
-                                yield return item.Value;
-                            }
-                        }
+                        return dict.Where(x => filter.IsMatch(x.Value)).Select(x => x.Value).ToList();
                     }
                 }
             }
@@ -158,10 +147,7 @@ namespace ObservableCollections
                 {
                     lock (SyncRoot)
                     {
-                        foreach (var item in dict)
-                        {
-                            yield return item.Value;
-                        }
+                        return [.. dict.Select(x => (Value: x.Value.Item1, View : x.Value.Item2))];
                     }
                 }
             }

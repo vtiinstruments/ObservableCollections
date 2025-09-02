@@ -1,9 +1,10 @@
-using ObservableCollections.Internal;
+﻿using ObservableCollections.Internal;
 using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Threading;
 
 namespace ObservableCollections
 {
@@ -12,7 +13,7 @@ namespace ObservableCollections
         where T : notnull
     {
         readonly HashSet<T> set;
-        public object SyncRoot { get; } = new object();
+        public Lock SyncRoot { get; } = new();
 
         public ObservableHashSet()
         {
@@ -268,10 +269,7 @@ namespace ObservableCollections
         {
             lock (SyncRoot)
             {
-                foreach (var item in set)
-                {
-                    yield return item;
-                }
+                return set.ToList().GetEnumerator();
             }
         }
 

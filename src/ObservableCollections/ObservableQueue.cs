@@ -7,13 +7,14 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.Linq;
+using System.Threading;
 
 namespace ObservableCollections
 {
     public partial class ObservableQueue<T> : IReadOnlyCollection<T>, IObservableCollection<T>
     {
         readonly Queue<T> queue;
-        public object SyncRoot { get; } = new object();
+        public Lock SyncRoot { get; } = new();
 
         public ObservableQueue()
         {
@@ -205,10 +206,7 @@ namespace ObservableCollections
         {
             lock (SyncRoot)
             {
-                foreach (var item in queue)
-                {
-                    yield return item;
-                }
+                return queue.ToList().GetEnumerator();
             }
         }
 

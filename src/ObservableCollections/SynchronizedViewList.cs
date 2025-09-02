@@ -1,4 +1,4 @@
-using ObservableCollections.Internal;
+﻿using ObservableCollections.Internal;
 using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
@@ -377,12 +377,9 @@ internal sealed class FiltableSynchronizedViewList<T, TView> : NotifyCollectionC
 
     public override IEnumerator<TView> GetEnumerator()
     {
-        lock (gate)
+        lock(gate)
         {
-            foreach (var item in listView)
-            {
-                yield return item;
-            }
+            return listView.ToList().GetEnumerator();
         }
     }
 
@@ -878,12 +875,9 @@ internal sealed class NonFilteredSynchronizedViewList<T, TView> : NotifyCollecti
 
     public override IEnumerator<TView> GetEnumerator()
     {
-        lock (gate)
+        lock(gate)
         {
-            foreach (var item in listView)
-            {
-                yield return item;
-            }
+            return listView.ToList().GetEnumerator();
         }
     }
 

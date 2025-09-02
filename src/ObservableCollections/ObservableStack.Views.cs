@@ -1,9 +1,9 @@
-﻿using ObservableCollections.Internal;
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.Linq;
+using System.Threading;
 
 namespace ObservableCollections
 {
@@ -27,7 +27,7 @@ namespace ObservableCollections
             public event Action<RejectedViewChangedAction, int, int>? RejectedViewChanged;
             public event Action<NotifyCollectionChangedAction>? CollectionStateChanged;
 
-            public object SyncRoot { get; }
+            public Lock SyncRoot { get; }
 
             public ISynchronizedViewFilter<T, TView> Filter
             {
@@ -39,7 +39,7 @@ namespace ObservableCollections
                 this.source = source;
                 this.selector = selector;
                 this.filter = SynchronizedViewFilter<T, TView>.Null;
-                this.SyncRoot = new object();
+                this.SyncRoot = new();
                 lock (source.SyncRoot)
                 {
                     this.stack = new Stack<(T, TView)>(source.stack.Select(x => (x, selector(x))));
@@ -126,16 +126,13 @@ namespace ObservableCollections
 
             public IEnumerator<TView> GetEnumerator()
             {
-                lock (SyncRoot)
+                lock(SyncRoot)
                 {
-                    foreach (var item in stack)
-                    {
-                        if (filter.IsMatch(item))
-                        {
-                            yield return item.Item2;
-                        }
-                    }
+                    return stack.Where(filter.IsMatch).Select(x => x.Item2).ToList().GetEnumerator();
                 }
+
+
+                
             }
 
             IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
@@ -144,16 +141,11 @@ namespace ObservableCollections
             {
                 get
                 {
-                    lock (SyncRoot)
+                    lock(SyncRoot)
                     {
-                        foreach (var item in stack)
-                        {
-                            if (filter.IsMatch(item))
-                            {
-                                yield return item;
-                            }
-                        }
+                        return stack.Where(filter.IsMatch).ToList();
                     }
+                    
                 }
             }
 
@@ -161,12 +153,9 @@ namespace ObservableCollections
             {
                 get
                 {
-                    lock (SyncRoot)
+                    lock(SyncRoot)
                     {
-                        foreach (var item in stack)
-                        {
-                            yield return item;
-                        }
+                        return stack.Select(x => (x.Item1, x.Item2)).ToList();
                     }
                 }
             }

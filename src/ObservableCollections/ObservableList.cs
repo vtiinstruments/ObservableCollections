@@ -4,17 +4,18 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading;
 
 namespace ObservableCollections
 {
     public partial class ObservableList<T> : IList<T>, IReadOnlyObservableList<T>
     {
         readonly List<T> list;
-        public object SyncRoot { get; } = new();
+        public Lock SyncRoot { get; } = new();
 
         public ObservableList()
         {
-            list = new List<T>();
+            list = [];
         }
 
         public ObservableList(int capacity)
@@ -24,7 +25,7 @@ namespace ObservableCollections
 
         public ObservableList(IEnumerable<T> collection)
         {
-            list = collection.ToList();
+            list = [..collection];
         }
 
         public T this[int index]
@@ -144,10 +145,7 @@ namespace ObservableCollections
         {
             lock (SyncRoot)
             {
-                foreach (var item in list)
-                {
-                    yield return item;
-                }
+                return list.ToList().GetEnumerator();
             }
         }
 
