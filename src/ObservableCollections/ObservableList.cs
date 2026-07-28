@@ -11,6 +11,11 @@ namespace ObservableCollections
     public partial class ObservableList<T> : IList<T>, IReadOnlyObservableList<T>
     {
         readonly List<T> list;
+
+        /// <summary>
+        /// Guards the list.  Held by every operation on this type, <b>including while
+        /// <see cref="CollectionChanged"/> is raised</b> — see the remarks there.
+        /// </summary>
         public Lock SyncRoot { get; } = new();
 
         public ObservableList()
@@ -61,6 +66,26 @@ namespace ObservableCollections
 
         public bool IsReadOnly => false;
 
+        /// <summary>
+        /// Raised after every mutation, <b>while <see cref="SyncRoot"/> is still held</b>, so handlers run
+        /// inside the collection's lock.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// This is deliberate and load-bearing: the views are positional mirrors that snapshot the list and
+        /// subscribe atomically (see <c>View</c>'s constructor) and then apply index-bearing events to that
+        /// mirror.  Raising outside the lock would let two concurrent mutations deliver events in an order that
+        /// no longer matches the list, and an index that does not describe the mirror is an
+        /// <see cref="ArgumentOutOfRangeException"/> in whichever control is bound to it.
+        /// </para>
+        /// <para>
+        /// The cost is on the handler's side: a handler must not take another lock, and must not call anything
+        /// that does, because <see cref="GetEnumerator"/> and <see cref="ForEach"/> take this one — so any such
+        /// handler declares a lock order that every projection of the collection declares in reverse.  That
+        /// deadlocked the PowerDAQ server; see correction 41 in <c>docs/server-client-config.md</c>.  Debounce
+        /// or otherwise marshal the work off the mutating thread instead.
+        /// </para>
+        /// </remarks>
         public event NotifyCollectionChangedEventHandler<T>? CollectionChanged;
 
         public void Add(T item)
@@ -154,6 +179,14 @@ namespace ObservableCollections
             return GetEnumerator();
         }
 
+        /// <summary>
+        /// Runs <paramref name="action"/> over the live list while holding <see cref="SyncRoot"/>.
+        /// </summary>
+        /// <remarks>
+        /// Unlike <see cref="GetEnumerator"/>, which copies and releases, this holds the lock for the whole
+        /// traversal — so <paramref name="action"/> is under the same constraints as a
+        /// <see cref="CollectionChanged"/> handler.
+        /// </remarks>
         public void ForEach(Action<T> action)
         {
             lock (SyncRoot)
